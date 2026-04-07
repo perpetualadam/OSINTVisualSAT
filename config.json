@@ -1,0 +1,44 @@
+{
+  "window_size": 5,
+  "log_file": "hostility_log.csv",
+  "confidence_threshold": 0.5,
+  "k_neighbors": 5,
+  "auto_initialize": true,
+  "device": "cuda",
+  "street_img_dir": "street/images",
+  "sat_img_dir": "satellite/sentinel_tiles",
+  "meta_csv": "metadata.csv",
+  "object_classes": [
+    "tent", "truck", "car", "building", "flag", 
+    "bus", "bicycle", "motorbike", "bench", "tree"
+  ],
+  "hostile_object_classes": [
+    "soldier", "rifle", "tank", "artillery", 
+    "explosion", "checkpoint", "smoke"
+  ],
+  "benign_object_classes": [
+    "farmer", "civilian", "bus", "market", 
+    "tractor", "bicycle"
+  ],
+  "validation": {
+    "enforce_real_data": true,
+    "min_file_size": 1000,
+    "allowed_formats": [".jpg", ".jpeg", ".png"],
+    "require_exif": false
+  },
+  "logging": {
+    "level": "INFO",
+    "save_annotations": true,
+    "plot_timeline": true,
+    "auto_report": false
+  },
+  "neural_network": {
+    "street_dim": 512,
+    "sat_dim": 2048,
+    "obj_dim": 10,
+    "hostile_dim": 20,
+    "hidden_dim": 256,
+    "temporal_len": 5,
+    "dropout": 0.2
+  }
+}

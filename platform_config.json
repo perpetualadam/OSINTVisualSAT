@@ -1,0 +1,10 @@
+{
+  "platform": "windows",
+  "architecture": "amd64",
+  "is_mobile": false,
+  "is_cloud": false,
+  "device": "cpu",
+  "batch_size": 4,
+  "num_workers": 4,
+  "memory_limit": "4GB"
+}

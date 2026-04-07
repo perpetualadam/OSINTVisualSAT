@@ -1,0 +1,177 @@
+# Multi-cloud Docker Compose for OSINT Visual SAT
+version: '3.8'
+
+services:
+  # Main OSINT service
+  osint-api:
+    build:
+      context: ..
+      dockerfile: cloud/docker/Dockerfile
+      target: production
+    ports:
+      - "8000:8000"
+    environment:
+      - CLOUD_PROVIDER=${CLOUD_PROVIDER:-local}
+      - DEVICE=${DEVICE:-cpu}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ../outputs:/app/outputs
+      - ../logs:/app/logs
+      - ../models:/app/models
+      - ../cache:/app/cache
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - osint-network
+
+  # GPU-enabled service (NVIDIA)
+  osint-gpu:
+    build:
+      context: ..
+      dockerfile: cloud/docker/Dockerfile
+      target: gpu
+    ports:
+      - "8001:8000"
+    environment:
+      - CLOUD_PROVIDER=${CLOUD_PROVIDER:-local}
+      - DEVICE=cuda
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - ../outputs:/app/outputs
+      - ../logs:/app/logs
+      - ../models:/app/models
+      - ../cache:/app/cache
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - osint-network
+    profiles:
+      - gpu
+
+  # ARM/Mobile optimized service
+  osint-mobile:
+    build:
+      context: ..
+      dockerfile: cloud/docker/Dockerfile
+      target: arm
+    ports:
+      - "8002:8000"
+    environment:
+      - CLOUD_PROVIDER=${CLOUD_PROVIDER:-local}
+      - DEVICE=cpu
+      - TERMUX_VERSION=1
+      - OMP_NUM_THREADS=2
+    volumes:
+      - ../outputs:/app/outputs
+      - ../logs:/app/logs
+      - ../models:/app/models
+      - ../cache:/app/cache
+    restart: unless-stopped
+    networks:
+      - osint-network
+    profiles:
+      - mobile
+
+  # Redis for caching (optional)
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    networks:
+      - osint-network
+    profiles:
+      - cache
+
+  # PostgreSQL for logging (optional)
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=osint
+      - POSTGRES_USER=osint
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-osint123}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - osint-network
+    profiles:
+      - database
+
+  # Nginx reverse proxy
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - osint-api
+    restart: unless-stopped
+    networks:
+      - osint-network
+    profiles:
+      - proxy
+
+  # Monitoring with Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    restart: unless-stopped
+    networks:
+      - osint-network
+    profiles:
+      - monitoring
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - osint-network
+    profiles:
+      - monitoring
+
+networks:
+  osint-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+  postgres-data:
+  prometheus-data:
+  grafana-data:
